@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Creeper (Lead-Scraper)",
-  "version": "1.0.1"
+  "version": "1.0.1",
   "description": "Extract business leads from Google Maps search results",
   
   "icons": {
