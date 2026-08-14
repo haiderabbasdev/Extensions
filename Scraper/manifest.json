@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Creeper (Lead-Scraper)",
+  "version": "1.0.0",
+  "description": "Extract business leads from Google Maps search results",
+  
+  "icons": {
+    "16": "assets/favicon_io/favicon-16x16.png",
+    "32": "assets/favicon_io/favicon-32x32.png",
+    "48": "assets/favicon_io/android-chrome-192x192.png",
+    "128": "assets/favicon_io/android-chrome-512x512.png"
+  },
+  
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  
+  "host_permissions": [
+    "*://www.google.com/maps/*"
+  ],
+  
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Scrape Google Maps Leads",
+    "default_icon": {
+      "16": "assets/favicon_io/favicon-16x16.png",
+      "32": "assets/favicon_io/favicon-32x32.png",
+      "48": "assets/favicon_io/android-chrome-192x192.png",
+      "128": "assets/favicon_io/android-chrome-512x512.png"
+    }
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["*://www.google.com/maps/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

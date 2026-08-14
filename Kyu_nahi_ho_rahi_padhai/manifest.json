@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Kyu_nahi_ho_rahi_Padhai",
+  "version": "1.1.0",
+  "description": "Replace YouTube thumbnails except selected channels",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": ["*://www.youtube.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouTube Thumbnail Swapper"
+  }
+}

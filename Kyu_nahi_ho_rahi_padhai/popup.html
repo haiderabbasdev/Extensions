@@ -1,0 +1,108 @@
+<!-- popup.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            width: 300px;
+            padding: 15px;
+            font-family: Arial, sans-serif;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .toggle-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #f0f0f0;
+            border-radius: 8px;
+        }
+        .channels-section {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+        }
+        .channel-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 10px 0;
+        }
+        .channel-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px;
+            margin: 3px 0;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+        .remove-btn {
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        .add-section {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+        input {
+            flex: 1;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 8px;
+            background: #e8f5e9;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 12px;
+        }
+        h4 {
+            margin: 0 0 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="toggle-section">
+            <strong>Extension Active</strong>
+            <input type="checkbox" id="enableToggle">
+        </div>
+
+        <div class="channels-section">
+            <h4>Channels to EXCLUDE (Original thumbnails)</h4>
+            <div id="channelList" class="channel-list">
+                <!-- Channels will appear here -->
+            </div>
+            <div class="add-section">
+                <input type="text" id="channelInput" placeholder="Channel name (e.g. MrBeast)">
+                <button id="addChannel">+ Add</button>
+            </div>
+            <small style="color: #666;">Thumbnails of these channels will NOT be replaced</small>
+        </div>
+
+        <div id="status" class="status">
+            Settings saved!
+        </div>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
