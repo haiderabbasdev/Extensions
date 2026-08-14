@@ -12,6 +12,7 @@ let targetCount = 50;
 let maxScrollAttempts = 200;
 let consecutiveNoChange = 0;
 let lastScrollTop = 0;
+let currentSessionId = null;
 
 console.log('Google Maps Lead Scraper content script loaded');
 console.log('Current URL:', window.location.href);
@@ -26,11 +27,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
     }
     
-    // Set target count from request
-    targetCount = request.targetCount || 50;
-    maxScrollAttempts = Math.min(targetCount * 3, 300);
+    console.log('Starting NEW scrape - RESET EVERYTHING');
     
-    // Reset state
+    // FIX: Kill any zombie interval from previous crashed/stuck session
+    if (scrapingInterval) {
+      console.log('Cleaning up zombie interval');
+      clearInterval(scrapingInterval);
+      scrapingInterval = null;
+    }
+    
+    // FORCE RESET - Clear all data
     scrapedResults = [];
     seenBusinessNames = new Set();
     isScraping = true;
@@ -39,6 +45,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     noChangeCount = 0;
     consecutiveNoChange = 0;
     lastScrollTop = 0;
+    currentSessionId = request.sessionId || Date.now().toString();
+    
+    // Set target count from request
+    targetCount = request.targetCount || 50;
+    maxScrollAttempts = Math.min(targetCount * 3, 300);
+    
+    console.log('Reset complete. Session:', currentSessionId);
+    console.log('Target:', targetCount);
+    console.log('scrapedResults length:', scrapedResults.length);
     
     // Start the scraping process
     startScraping()
@@ -57,6 +72,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
   
   if (request.action === 'stopScrape') {
+    console.log('Stop scrape requested');
     isScraping = false;
     if (scrapingInterval) {
       clearInterval(scrapingInterval);
@@ -75,7 +91,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function startScraping() {
   console.log(`Starting scrape process with target: ${targetCount} leads...`);
   
-  // Try multiple ways to find the results panel
   let feed = await findResultsPanel();
   
   if (!feed) {
@@ -84,6 +99,12 @@ async function startScraping() {
   }
   
   console.log('Found results panel');
+  
+  // FIX 2: Reset scroll position to top for fresh scrape
+  feed.scrollTop = 0;
+  previousScrollHeight = feed.scrollHeight;
+  await randomDelay(800, 1200);
+  console.log('Scroll position reset to top');
   
   // Initial extraction
   await extractCurrentBatch(feed);
@@ -98,98 +119,110 @@ async function startScraping() {
   // Auto-scroll and extract using interval
   return new Promise((resolve, reject) => {
     scrapingInterval = setInterval(async () => {
-      if (!isScraping) {
-        clearInterval(scrapingInterval);
-        scrapingInterval = null;
-        resolve();
-        return;
-      }
-      
-      // Check if we've reached the target
-      if (scrapedResults.length >= targetCount) {
-        console.log(`Target reached: ${scrapedResults.length}/${targetCount} leads`);
-        clearInterval(scrapingInterval);
-        scrapingInterval = null;
-        await finalExtraction(feed);
-        resolve();
-        return;
-      }
-      
-      scrollAttempts++;
-      
-      // Safety limit
-      if (scrollAttempts > maxScrollAttempts) {
-        console.log(`Max scroll attempts (${maxScrollAttempts}) reached`);
-        clearInterval(scrapingInterval);
-        scrapingInterval = null;
-        await finalExtraction(feed);
-        resolve();
-        return;
-      }
-      
-      const currentHeight = feed.scrollHeight;
-      const currentScrollTop = feed.scrollTop;
-      
-      // Check if height changed
-      if (currentHeight > previousScrollHeight) {
-        consecutiveNoChange = 0;
-        console.log(`Scroll height increased: ${previousScrollHeight} → ${currentHeight}`);
-        previousScrollHeight = currentHeight;
-      } else {
-        consecutiveNoChange++;
-        console.log(`No height change (${consecutiveNoChange}/8)`);
+      // FIX 3: CRITICAL - Try-catch to prevent zombie interval
+      try {
+        if (!isScraping) {
+          clearInterval(scrapingInterval);
+          scrapingInterval = null;
+          resolve();
+          return;
+        }
         
-        // If no change for 8 attempts, try a different approach
-        if (consecutiveNoChange >= 8) {
-          console.log('Trying to scroll to bottom to trigger more loading...');
-          feed.scrollTop = feed.scrollHeight;
-          await randomDelay(2000, 3000);
+        // Check if we've reached the target
+        if (scrapedResults.length >= targetCount) {
+          console.log(`Target reached: ${scrapedResults.length}/${targetCount} leads`);
+          clearInterval(scrapingInterval);
+          scrapingInterval = null;
+          await finalExtraction(feed);
+          resolve();
+          return;
+        }
+        
+        scrollAttempts++;
+        
+        // Safety limit
+        if (scrollAttempts > maxScrollAttempts) {
+          console.log(`Max scroll attempts (${maxScrollAttempts}) reached`);
+          clearInterval(scrapingInterval);
+          scrapingInterval = null;
+          await finalExtraction(feed);
+          resolve();
+          return;
+        }
+        
+        const currentHeight = feed.scrollHeight;
+        const currentScrollTop = feed.scrollTop;
+        
+        // Check if height changed
+        if (currentHeight > previousScrollHeight) {
+          consecutiveNoChange = 0;
+          console.log(`Scroll height increased: ${previousScrollHeight} → ${currentHeight}`);
+          previousScrollHeight = currentHeight;
+        } else {
+          consecutiveNoChange++;
+          console.log(`No height change (${consecutiveNoChange}/8)`);
           
-          // Check if height changed after scrolling to bottom
-          if (feed.scrollHeight > currentHeight) {
-            consecutiveNoChange = 0;
-            previousScrollHeight = feed.scrollHeight;
-            console.log('New content loaded after scrolling to bottom');
-          } else {
-            console.log('No new content loaded. Scraping complete.');
-            clearInterval(scrapingInterval);
-            scrapingInterval = null;
-            await finalExtraction(feed);
-            resolve();
-            return;
+          // If no change for 8 attempts, try a different approach
+          if (consecutiveNoChange >= 8) {
+            console.log('Trying to scroll to bottom to trigger more loading...');
+            feed.scrollTop = feed.scrollHeight;
+            await randomDelay(2000, 3000);
+            
+            // Check if height changed after scrolling to bottom
+            if (feed.scrollHeight > currentHeight) {
+              consecutiveNoChange = 0;
+              previousScrollHeight = feed.scrollHeight;
+              console.log('New content loaded after scrolling to bottom');
+            } else {
+              console.log('No new content loaded. Scraping complete.');
+              clearInterval(scrapingInterval);
+              scrapingInterval = null;
+              await finalExtraction(feed);
+              resolve();
+              return;
+            }
           }
         }
-      }
-      
-      // Calculate scroll increment - smaller increments to load more gradually
-      const scrollIncrement = 300 + Math.random() * 200; // 300-500px
-      const newScrollTop = Math.min(feed.scrollTop + scrollIncrement, feed.scrollHeight - feed.clientHeight);
-      
-      // Smooth scroll
-      feed.scrollTo({
-        top: newScrollTop,
-        behavior: 'smooth'
-      });
-      
-      console.log(`Scrolled to ${Math.round(newScrollTop)}/${feed.scrollHeight}, attempt ${scrollAttempts}, found ${scrapedResults.length}/${targetCount}`);
-      
-      // Wait for new content to load with random delay
-      await randomDelay(1500, 2500);
-      
-      // Check if scroll actually moved
-      if (Math.abs(feed.scrollTop - lastScrollTop) < 50) {
-        console.log('Scroll not moving, trying to force scroll...');
-        feed.scrollTop += 200;
-        await randomDelay(1000, 1500);
-      }
-      lastScrollTop = feed.scrollTop;
-      
-      // Extract any new business cards
-      const found = await extractCurrentBatch(feed);
-      
-      // If we found nothing and we've been scrolling for a while, check if we're done
-      if (found === 0 && scrollAttempts > 10) {
-        console.log('No new cards found, but continuing to scroll...');
+        
+        // Calculate scroll increment - smaller increments to load more gradually
+        const scrollIncrement = 300 + Math.random() * 200;
+        const newScrollTop = Math.min(feed.scrollTop + scrollIncrement, feed.scrollHeight - feed.clientHeight);
+        
+        // Smooth scroll
+        feed.scrollTo({
+          top: newScrollTop,
+          behavior: 'smooth'
+        });
+        
+        console.log(`Scrolled to ${Math.round(newScrollTop)}/${feed.scrollHeight}, attempt ${scrollAttempts}, found ${scrapedResults.length}/${targetCount}`);
+        
+        // Wait for new content to load with random delay
+        await randomDelay(1500, 2500);
+        
+        // Check if scroll actually moved
+        if (Math.abs(feed.scrollTop - lastScrollTop) < 50) {
+          console.log('Scroll not moving, trying to force scroll...');
+          feed.scrollTop += 200;
+          await randomDelay(1000, 1500);
+        }
+        lastScrollTop = feed.scrollTop;
+        
+        // Extract any new business cards
+        const found = await extractCurrentBatch(feed);
+        
+        // If we found nothing and we've been scrolling for a while, check if we're done
+        if (found === 0 && scrollAttempts > 10) {
+          console.log('No new cards found, but continuing to scroll...');
+        }
+        
+      } catch (err) {
+        // CRITICAL: Without this, an error here leaves isScraping stuck true forever
+        // and the interval keeps running as a zombie with stale data.
+        console.error('Scrape tick error, aborting cleanly:', err);
+        clearInterval(scrapingInterval);
+        scrapingInterval = null;
+        isScraping = false;
+        reject(err);
       }
       
     }, 2000);
@@ -342,7 +375,8 @@ async function extractCurrentBatch(container, isFinalPass = false) {
       action: 'countUpdate', 
       count: scrapedResults.length,
       newCount: newCardsFound,
-      target: targetCount
+      target: targetCount,
+      leads: scrapedResults
     });
   }
   
@@ -438,7 +472,6 @@ function extractLeadData(card) {
           let url = el.getAttribute('data-value') || el.getAttribute('href');
           if (url) {
             url = url.trim();
-            // Make sure it's a valid website URL (not a Google Maps link)
             if ((url.startsWith('http') || url.startsWith('www')) && 
                 !url.includes('google.com') && 
                 !url.includes('maps.app') &&
@@ -507,7 +540,6 @@ function extractLeadData(card) {
       }
     }
     
-    // Only set website if we found a valid URL
     if (websiteUrl) {
       lead.website = websiteUrl;
     }

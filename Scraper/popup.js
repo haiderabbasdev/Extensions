@@ -39,7 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMessageListener();
   setupButtonListeners();
   setupSelectorListeners();
-  loadState();
 });
 
 function setupSelectorListeners() {
@@ -77,24 +76,35 @@ function checkContentScript() {
 
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    console.log('Message received:', request);
+    
     switch (request.action) {
       case 'countUpdate':
-        updateCounter(request.count, request.target);
+        console.log('Count update:', request.count);
+        if (request.leads && request.leads.length > 0) {
+          leads = request.leads;
+        }
+        updateCounter(request.count);
         updatePreview();
         sendResponse({ received: true });
         break;
 
       case 'scrapeComplete':
+        console.log('Scrape complete! Leads:', request.leads.length);
         leads = request.leads || [];
-        updateCounter(leads.length, request.target);
+        updateCounter(leads.length);
         updatePreview();
-        setStatus('done', `Done ${leads.length}`);
+        
         isScraping = false;
         startBtn.disabled = false;
         stopBtn.disabled = true;
-        enableExportButtons(true);
         selectorBtns.forEach(b => b.disabled = false);
-        saveState();
+        downloadBtn.disabled = false;
+        downloadJsonBtn.disabled = false;
+        copyBtn.disabled = false;
+        
+        setStatus('done', 'Done');
+        
         sendResponse({ received: true });
         break;
 
@@ -104,6 +114,9 @@ function setupMessageListener() {
         startBtn.disabled = false;
         stopBtn.disabled = true;
         selectorBtns.forEach(b => b.disabled = false);
+        downloadBtn.disabled = true;
+        downloadJsonBtn.disabled = true;
+        copyBtn.disabled = true;
         sendResponse({ received: true });
         break;
 
@@ -122,18 +135,18 @@ function setupButtonListeners() {
   copyBtn.addEventListener('click', copyToClipboard);
 }
 
-function enableExportButtons(enabled) {
-  downloadBtn.disabled = !enabled || leads.length === 0;
-  downloadJsonBtn.disabled = !enabled || leads.length === 0;
-  copyBtn.disabled = !enabled || leads.length === 0;
-}
-
 async function startScraping() {
+  console.log('Start button clicked');
+  
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tabs[0]) return;
+    if (!tabs[0]) {
+      console.log('No active tab');
+      return;
+    }
 
     currentTabId = tabs[0].id;
+    console.log('Current tab ID:', currentTabId);
     
     if (!tabs[0].url || !tabs[0].url.includes('google.com/maps')) {
       setStatus('error', 'Not on Maps');
@@ -141,34 +154,57 @@ async function startScraping() {
       return;
     }
 
+    leads = [];
+    isScraping = true;
+    
+    setStatus('scraping', 'Scraping...');
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    selectorBtns.forEach(b => b.disabled = true);
+    updateCounter(0);
+    updatePreview();
+    downloadBtn.disabled = true;
+    downloadJsonBtn.disabled = true;
+    copyBtn.disabled = true;
+
+    console.log('Sending startScrape to content script');
+
     chrome.tabs.sendMessage(currentTabId, { 
       action: 'startScrape',
       targetCount: targetCount 
     }, (response) => {
       if (chrome.runtime.lastError) {
+        console.error('Error:', chrome.runtime.lastError);
         setStatus('error', 'Error');
+        isScraping = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
         return;
       }
 
       if (response && response.success) {
-        isScraping = true;
-        setStatus('scraping', 'Scraping...');
-        startBtn.disabled = true;
-        stopBtn.disabled = false;
-        enableExportButtons(false);
-        selectorBtns.forEach(b => b.disabled = true);
-        leads = [];
-        updateCounter(0, targetCount);
-        updatePreview();
+        console.log('Scrape started successfully');
+      } else if (response && response.error) {
+        console.error('Scrape error:', response.error);
+        setStatus('error', 'Error');
+        isScraping = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
       }
     });
 
   } catch (error) {
+    console.error('Exception:', error);
     setStatus('error', 'Error');
+    isScraping = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
   }
 }
 
 function stopScraping() {
+  console.log('Stop button clicked');
+  
   if (currentTabId) {
     chrome.tabs.sendMessage(currentTabId, { action: 'stopScrape' });
   }
@@ -178,10 +214,9 @@ function stopScraping() {
   startBtn.disabled = false;
   stopBtn.disabled = true;
   selectorBtns.forEach(b => b.disabled = false);
-  
-  if (leads.length > 0) {
-    enableExportButtons(true);
-  }
+  downloadBtn.disabled = true;
+  downloadJsonBtn.disabled = true;
+  copyBtn.disabled = true;
 }
 
 function downloadExcel() {
@@ -189,7 +224,7 @@ function downloadExcel() {
 
   try {
     if (typeof XLSX === 'undefined') {
-      alert('Excel library not loaded. Please check the extension.');
+      alert('Excel library not loaded.');
       return;
     }
 
@@ -258,11 +293,9 @@ function copyToClipboard() {
   });
   
   navigator.clipboard.writeText(text).then(() => {
-    // Visual feedback
     copyBtn.textContent = 'Copied';
     setTimeout(() => copyBtn.textContent = 'Copy', 2000);
   }).catch(() => {
-    // Fallback
     const textarea = document.createElement('textarea');
     textarea.value = text;
     document.body.appendChild(textarea);
@@ -274,11 +307,8 @@ function copyToClipboard() {
   });
 }
 
-function updateCounter(count, target) {
+function updateCounter(count) {
   counterDisplay.textContent = count;
-  if (target) {
-    targetDisplay.textContent = `/ ${target}`;
-  }
 }
 
 function updatePreview() {
@@ -321,36 +351,9 @@ function updatePreview() {
 }
 
 function setStatus(type, text) {
+  console.log(`Status set to: ${type} - ${text}`);
   statusBadge.className = `status-badge ${type}`;
   statusBadge.textContent = text;
-}
-
-function saveState() {
-  chrome.storage.local.set({
-    leads: leads,
-    timestamp: Date.now(),
-    target: targetCount
-  }).catch(() => {});
-}
-
-function loadState() {
-  chrome.storage.local.get(['leads', 'timestamp', 'target'], (result) => {
-    if (result.leads && result.leads.length > 0) {
-      if (result.timestamp && (Date.now() - result.timestamp) < 3600000) {
-        leads = result.leads;
-        targetCount = result.target || 50;
-        updateCounter(leads.length, targetCount);
-        updatePreview();
-        if (leads.length > 0) {
-          enableExportButtons(true);
-        }
-        selectorBtns.forEach(b => {
-          b.classList.toggle('active', parseInt(b.dataset.count) === targetCount);
-        });
-        targetDisplay.textContent = `/ ${targetCount}`;
-      }
-    }
-  });
 }
 
 // Handle tab updates
@@ -361,6 +364,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       setStatus('ready', 'Ready');
       startBtn.disabled = false;
       stopBtn.disabled = true;
+      downloadBtn.disabled = true;
+      downloadJsonBtn.disabled = true;
+      copyBtn.disabled = true;
     }
   }
 });
@@ -372,5 +378,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     setStatus('ready', 'Ready');
     startBtn.disabled = false;
     stopBtn.disabled = true;
+    downloadBtn.disabled = true;
+    downloadJsonBtn.disabled = true;
+    copyBtn.disabled = true;
   }
 });

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Maps Lead Scraper</title>
+  <title>Creeper</title>
   <link rel="icon" type="image/png" href="./assets/favicon_io/favicon-16x16.png">
   <link rel="icon" type="image/png" href="./assets/favicon_io/favicon-32x32.png">
   <link rel="icon" type="image/png" href="./assets/favicon_io/android-chrome-192x192.png">
@@ -35,7 +35,6 @@
       overflow: hidden;
     }
 
-    /* Subtle gradient background */
     body::before {
       content: '';
       position: fixed;
@@ -49,7 +48,6 @@
       pointer-events: none;
     }
 
-    /* Scrollbar Styling */
     ::-webkit-scrollbar {
       width: 3px;
     }
@@ -64,7 +62,6 @@
       background: #4ade80;
     }
 
-    /* Header Section */
     .header {
       display: flex;
       justify-content: space-between;
@@ -157,7 +154,6 @@
       50% { opacity: 0.6; }
     }
 
-    /* Counter Section */
     .counter-section {
       background: linear-gradient(135deg, rgba(26, 26, 46, 0.8), rgba(10, 10, 18, 0.8));
       border-radius: 14px;
@@ -200,7 +196,6 @@
       -webkit-text-fill-color: #475569;
     }
 
-    /* Selector Section */
     .selector-section {
       background: rgba(26, 26, 46, 0.6);
       border-radius: 12px;
@@ -259,7 +254,6 @@
       cursor: not-allowed;
     }
 
-    /* Button Group */
     .button-group {
       display: flex;
       gap: 8px;
@@ -324,7 +318,6 @@
       box-shadow: 0 6px 24px rgba(96, 165, 250, 0.25);
     }
 
-    /* Export Options */
     .export-options {
       display: flex;
       gap: 6px;
@@ -368,7 +361,6 @@
       color: #fbbf24;
     }
 
-    /* Preview Section */
     .preview-section {
       margin-top: 4px;
     }
@@ -468,7 +460,6 @@
       margin: 14px 0 16px 0;
     }
 
-    /* Smooth Animations */
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
@@ -478,7 +469,6 @@
       animation: fadeIn 0.4s ease-out;
     }
 
-    /* Tooltip for truncated text */
     .preview-table td[title] {
       cursor: help;
     }
@@ -488,10 +478,10 @@
   <!-- Header -->
   <div class="header">
     <div class="header-brand">
-      <div class="header-logo">M</div>
+      <div class="header-logo">C</div>
       <div>
-        <div class="header-title">LeadScraper</div>
-        <div class="header-title-sub">Google Maps Edition</div>
+        <div class="header-title">Creeper</div>
+        <div class="header-title-sub">Lead Scraper</div>
       </div>
     </div>
     <div class="status-badge ready" id="statusBadge">Ready</div>
